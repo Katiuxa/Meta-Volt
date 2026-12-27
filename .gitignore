@@ -1,0 +1,7 @@
+.pio
+.vscode
+*.bin
+*.elf
+*.map
+!firmware/MetaVolt-1.1.bin
+!firmware/MetaVolt-1.1-app.bin

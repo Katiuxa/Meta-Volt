@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>CURRENT DETECTOR</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: #101216;
+    color: #e8ecf0;
+    font-family: Consolas, "Courier New", monospace;
+  }
+  h1 {
+    margin: 0;
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    font-weight: 600;
+    color: #8a96a2;
+  }
+  .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: center;
+    justify-content: center;
+    padding: 0 16px;
+  }
+  .device {
+    position: relative;
+    background: #2a2d32;
+    border: 1px solid #111;
+    border-radius: 16px;
+    padding: 18px 18px 12px;
+    box-shadow: inset 0 1px 0 #4a4e55, 0 18px 40px #0008;
+  }
+  .led {
+    position: absolute;
+    top: 8px;
+    right: 14px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #1d8a3e;
+    box-shadow: 0 0 10px #3dff7a;
+  }
+  .led.hot { background: #ff2a2a; box-shadow: 0 0 12px #ff4a4a; animation: ledblink 0.28s steps(1) infinite; }
+  .led.air { background: #888; box-shadow: none; }
+  @keyframes ledblink {
+    0%, 49% { background: #ff2a2a; box-shadow: 0 0 12px #ff4a4a; }
+    50%, 100% { background: #3a1010; box-shadow: none; }
+  }
+  canvas {
+    display: block;
+    width: min(720px, calc(100vw - 64px));
+    height: auto;
+    image-rendering: pixelated;
+    background: #080a0e;
+    border-radius: 4px;
+  }
+  .keys {
+    margin-top: 10px;
+    height: 34px;
+    border-radius: 4px;
+    background: repeating-linear-gradient(90deg, #1a1c20 0 12px, #24272c 12px 14px);
+  }
+  .scene {
+    position: relative;
+    width: min(320px, calc(100vw - 48px));
+    height: 220px;
+    background: #3a3228;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .box {
+    position: absolute;
+    right: 22px;
+    top: 62px;
+    width: 86px;
+  }
+  .lid { height: 12px; background: #d8d2c4; border-radius: 3px 3px 0 0; }
+  .body {
+    height: 78px;
+    background: #efe8d8;
+    border: 2px solid #cfc6b4;
+    border-radius: 0 0 4px 4px;
+    color: #3a3228;
+    font-size: 11px;
+    line-height: 78px;
+    text-align: center;
+    position: relative;
+  }
+  .socket {
+    position: absolute;
+    left: 28px;
+    top: 22px;
+    width: 26px;
+    height: 34px;
+    border: 2px solid #8a8172;
+    border-radius: 4px;
+  }
+  .socket:before, .socket:after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    width: 5px;
+    height: 12px;
+    background: #5c564c;
+    border-radius: 1px;
+  }
+  .socket:before { left: 6px; }
+  .socket:after { right: 6px; }
+  .probe {
+    position: absolute;
+    left: 18px;
+    top: 104px;
+    display: flex;
+    align-items: center;
+  }
+  .wire { width: 58px; height: 3px; background: #d8c27a; }
+  .tip { width: 12px; height: 12px; border-radius: 50%; background: #c9a227; }
+  .controls {
+    width: min(720px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #c5ced6; }
+  .row { display: flex; justify-content: space-between; }
+  input[type="range"] { width: 100%; }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    background: #1a1e24;
+    color: #e8ecf0;
+    border: 1px solid #3a4654;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font: 13px Consolas, "Courier New", monospace;
+    cursor: pointer;
+  }
+  button:hover { border-color: #8a96a2; }
+  p.hint { margin: 0; color: #8a96a2; font-size: 12px; text-align: center; max-width: 720px; }
+</style>
+</head>
+<body>
+  <h1>CURRENT DETECTOR</h1>
+  <div class="wrap">
+    <div class="device">
+      <div class="led" id="led"></div>
+      <canvas id="lcd" width="240" height="135"></canvas>
+      <div class="keys"></div>
+    </div>
+    <div class="scene">
+      <div class="box">
+        <div class="lid"></div>
+        <div class="body"><div class="socket"></div></div>
+      </div>
+      <div class="probe" id="probe">
+        <div class="wire"></div>
+        <div class="tip"></div>
+      </div>
+    </div>
+  </div>
+  <div class="controls">
+    <label>
+      <span class="row"><span>Distance to live wire</span><span id="distOut">far</span></span>
+      <input id="dist" type="range" min="0" max="100" value="0" />
+    </label>
+    <div class="btns">
+      <button type="button" id="air">Hold in air</button>
+      <button type="button" id="mute">Mute beep</button>
+      <button type="button" id="help">Help</button>
+    </div>
+  </div>
+  <p class="hint">Help opens on G3. Arrow keys move between pages. Strip 5 mm so the bare end fits in the pin.</p>
+<script>
+(function () {
+  var canvas = document.getElementById("lcd");
+  var ctx = canvas.getContext("2d");
+  var dist = document.getElementById("dist");
+  var distOut = document.getElementById("distOut");
+  var led = document.getElementById("led");
+  var probe = document.getElementById("probe");
+  var muteBtn = document.getElementById("mute");
+  var airBtn = document.getElementById("air");
+  var helpBtn = document.getElementById("help");
+  var muted = false;
+  var measuring = false;
+  var helpOn = true;
+  var helpPage = 0;
+  var audioCtx = null;
+  var beepTimer = 0;
+  var HELP = [
+    { title: "G3", pin: true, lines: ["Strip 5 mm so it fits.", "Bare end goes in G3."] },
+    { title: "WIRE", lines: ["Cut 5-10 cm of wire.", "Strip only one end.", "About 5 mm of copper.", "That bare end goes", "into the G3 pin."] },
+    { title: "SAFETY", warn: true, lines: ["No direct contact.", "Stay off live metal.", "Insulated tip only.", "Never into a socket.", "Dry hands. Stop if unsure."] },
+    { title: "USE", lines: ["Hold still in the air.", "Wait until CLEAR.", "Move slowly to the wall.", "Near an outlet or box.", "ENT measures air again."] },
+    { title: "LIMITS", lines: ["This is only a helper.", "It can miss a live wire.", "It is not a safety meter.", "Never work on live mains.", "Use a proper tester."] }
+  ];
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  }
+
+  function beep() {
+    if (muted || measuring || !audioCtx) return;
+    var osc = audioCtx.createOscillator();
+    var gain = audioCtx.createGain();
+    osc.frequency.value = 2400;
+    osc.type = "square";
+    gain.gain.value = 0.04;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.04);
+  }
+
+  function scheduleBeep(hot, strength) {
+    if (beepTimer) {
+      clearTimeout(beepTimer);
+      beepTimer = 0;
+    }
+    if (!hot || muted || measuring) return;
+    beep();
+    var period = Math.round(420 - strength * 360);
+    if (period < 50) period = 50;
+    beepTimer = setTimeout(function () { scheduleBeep(true, strength); }, period);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function drawHelp() {
+    var page = HELP[helpPage];
+    ctx.fillStyle = "#080a0e";
+    ctx.fillRect(0, 0, 240, 135);
+    ctx.fillStyle = "#0e1116";
+    ctx.fillRect(0, 0, 240, 16);
+    ctx.fillStyle = "#2a3846";
+    ctx.fillRect(0, 16, 240, 1);
+    ctx.fillStyle = "#e8ecf0";
+    ctx.font = "8px Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("HELP", 6, 11);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#8a96a2";
+    ctx.fillText("Page " + (helpPage + 1) + " of " + HELP.length, 234, 11);
+    if (page.pin) {
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#e8ecf0";
+      ctx.font = "10px Consolas, monospace";
+      ctx.fillText(page.lines[0], 120, 30);
+      ctx.fillText(page.lines[1], 120, 42);
+      ctx.fillStyle = "#ffba30";
+      ctx.font = "bold 32px Consolas, monospace";
+      ctx.fillText("G3", 120, 74);
+      for (var row = 0; row < 2; row++) {
+        for (var p = 0; p < 7; p++) {
+          ctx.beginPath();
+          ctx.fillStyle = (row === 1 && p === 6) ? "#ffba30" : "#242e3a";
+          ctx.arc(42 + p * 26, 86 + row * 14, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = "#ffba30";
+      ctx.font = "8px Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("G3", 198, 112);
+      ctx.fillStyle = "#8a96a2";
+      ctx.fillText("<  Page 1 of 5  >", 120, 130);
+      return;
+    }
+    ctx.textAlign = "center";
+    ctx.fillStyle = page.warn ? "#ff484e" : "#ffba30";
+    ctx.font = "bold 16px Consolas, monospace";
+    ctx.fillText(page.title, 120, 40);
+    ctx.font = "10px Consolas, monospace";
+    ctx.fillStyle = page.warn ? "#ff484e" : "#e8ecf0";
+    ctx.textAlign = "left";
+    for (var i = 0; i < page.lines.length; i++) {
+      ctx.fillText(page.lines[i], 16, 58 + i * 12);
+    }
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#8a96a2";
+    ctx.font = "8px Consolas, monospace";
+    ctx.fillText("<  Page " + (helpPage + 1) + " of " + HELP.length + "  >", 120, 130);
+  }
+
+  function draw(hot, bars, air) {
+    if (helpOn) {
+      drawHelp();
+      return;
+    }
+    ctx.fillStyle = "#080a0e";
+    ctx.fillRect(0, 0, 240, 135);
+    ctx.fillStyle = "#0e1116";
+    ctx.fillRect(0, 0, 240, 16);
+    ctx.fillStyle = "#2a3846";
+    ctx.fillRect(0, 16, 240, 1);
+    ctx.fillStyle = "#e8ecf0";
+    ctx.font = "8px Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("CURRENT DETECTOR", 6, 11);
+    ctx.textAlign = "right";
+    ctx.fillStyle = muted ? "#8a96a2" : "#ffba30";
+    ctx.fillText(muted ? "MUTE" : "BEEP", 234, 11);
+
+    var accent = air ? "#ffba30" : (hot ? "#ff484e" : "#40e682");
+    ctx.textAlign = "center";
+    ctx.fillStyle = accent;
+    ctx.font = "bold 16px Consolas, monospace";
+    ctx.fillText(air ? "HOLD IN AIR" : (hot ? "CURRENT" : "CLEAR"), 120, 40);
+    ctx.font = "10px Consolas, monospace";
+    ctx.fillStyle = hot ? "#e8ecf0" : "#8a96a2";
+    ctx.fillText(air ? "keep still" : (hot ? "live outlet nearby" : "no current"), 120, 56);
+
+    var x0 = 18, yBase = 108, gap = 4, bw = 16;
+    for (var i = 0; i < 10; i++) {
+      var h = 8 + i * 3;
+      var x = x0 + i * (bw + gap);
+      var y = yBase - h;
+      ctx.fillStyle = i < bars ? accent : "#242e3a";
+      roundRect(x, y, bw, h, 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#8a96a2";
+    ctx.font = "8px Consolas, monospace";
+    ctx.fillText("Wire in G3   H help   M mute", 120, 130);
+  }
+
+  function render() {
+    var v = Number(dist.value);
+    var hot = !measuring && !helpOn && v >= 84;
+    var strength = hot ? Math.min(1, (v - 84) / 16) : 0;
+    var bars = measuring ? 0 : (hot ? Math.round(3 + strength * 7) : (v > 70 ? 2 : (v > 52 ? 1 : 0)));
+    distOut.textContent = v < 52 ? "far" : (v < 84 ? "near" : "close");
+    probe.style.transform = "translateX(" + Math.round(v * 1.35) + "px)";
+    led.classList.toggle("hot", hot);
+    led.classList.toggle("air", measuring || helpOn);
+    muteBtn.textContent = muted ? "Unmute beep" : "Mute beep";
+    helpBtn.textContent = helpOn ? "Close help" : "Help";
+    draw(hot, bars, measuring);
+    scheduleBeep(hot, strength);
+  }
+
+  function toggleHelp() {
+    helpOn = !helpOn;
+    helpPage = 0;
+    render();
+  }
+
+  function nextHelp() {
+    if (!helpOn) return;
+    if (helpPage + 1 < HELP.length) helpPage++;
+    else helpOn = false;
+    render();
+  }
+
+  function prevHelp() {
+    if (!helpOn) return;
+    if (helpPage > 0) helpPage--;
+    render();
+  }
+
+  dist.addEventListener("input", function () {
+    ensureAudio();
+    render();
+  });
+  muteBtn.addEventListener("click", function () {
+    muted = !muted;
+    muteBtn.blur();
+    render();
+  });
+  helpBtn.addEventListener("click", function () {
+    ensureAudio();
+    helpBtn.blur();
+    toggleHelp();
+  });
+  airBtn.addEventListener("click", function () {
+    if (helpOn) return;
+    ensureAudio();
+    airBtn.blur();
+    measuring = true;
+    dist.value = "0";
+    render();
+    setTimeout(function () {
+      measuring = false;
+      render();
+    }, 1400);
+  });
+  document.addEventListener("keydown", function (ev) {
+    if (ev.key === "m" || ev.key === "M") {
+      muted = !muted;
+      render();
+    }
+    if (ev.key === "h" || ev.key === "H") {
+      toggleHelp();
+    }
+    if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (helpOn) nextHelp();
+      else airBtn.click();
+    }
+    if (helpOn && (ev.key === "ArrowRight" || ev.key === "ArrowDown" || ev.key === "/" || ev.key === ".")) {
+      ev.preventDefault();
+      if (helpPage + 1 < HELP.length) {
+        helpPage++;
+        render();
+      }
+    }
+    if (helpOn && (ev.key === "ArrowLeft" || ev.key === "ArrowUp" || ev.key === "," || ev.key === ";")) {
+      ev.preventDefault();
+      prevHelp();
+    }
+  });
+  render();
+})();
+</script>
+</body>
+</html>
